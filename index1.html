@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScribeScore | AI Essay Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-900">
+
+    <!-- Navigation -->
+    <nav class="bg-white border-b px-8 py-4 flex justify-between items-center sticky top-0 z-50">
+        <h1 class="text-2xl font-bold text-indigo-600">ScribeScore.ai</h1>
+        <div class="space-x-6 text-sm font-medium">
+            <a href="#" class="hover:text-indigo-600 transition">Dashboard</a>
+            <a href="#" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700">New Analysis</a>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Input Section -->
+        <section class="lg:col-span-2 space-y-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border">
+                <h2 class="text-lg font-semibold mb-4 text-slate-700">Essay Submission</h2>
+                <textarea id="essayInput" class="w-full h-80 p-4 border rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none resize-none transition" 
+                    placeholder="Paste your essay here (minimum 100 words)..."></textarea>
+                <button onclick="analyzeEssay()" class="mt-4 w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition shadow-lg">
+                    Analyze & Score
+                </button>
+            </div>
+
+            <!-- Feedback Generation Section -->
+            <div id="feedbackPanel" class="bg-white p-6 rounded-2xl shadow-sm border hidden">
+                <h2 class="text-lg font-semibold mb-3">AI Feedback</h2>
+                <div id="feedbackText" class="text-slate-600 leading-relaxed italic border-l-4 border-indigo-500 pl-4">
+                    <!-- Dynamic Feedback Goes Here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Data Visualization Dashboard -->
+        <section class="space-y-6">
+            <!-- Score Card -->
+            <div class="bg-indigo-600 text-white p-8 rounded-2xl shadow-xl text-center">
+                <p class="text-indigo-100 uppercase tracking-wider text-xs font-bold">Predicted Score</p>
+                <h3 id="finalScore" class="text-6xl font-black mt-2">0<span class="text-2xl">/10</span></h3>
+                <p id="scoreLabel" class="mt-2 text-indigo-200">Pending Input</p>
+            </div>
+
+            <!-- Analytics Table -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border">
+                <h3 class="font-bold mb-4">Text Analytics</h3>
+                <div class="space-y-4">
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Word Count</span>
+                        <span id="wordCount" class="font-mono font-bold">0</span>
+                    </div>
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Avg. Sentence Length</span>
+                        <span id="avgSent" class="font-mono font-bold">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Readability (Flesch)</span>
+                        <span id="readability" class="font-mono font-bold">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Visualization -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border">
+                <canvas id="analyticsChart"></canvas>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let myChart;
+
+        function analyzeEssay() {
+            const text = document.getElementById('essayInput').value;
+            if (text.length < 10) return alert("Please enter more text.");
+
+            // 1. Basic Analytics
+            const words = text.trim().split(/\s+/).filter(word => word.length > 0);
+            const wordCount = words.length;
+            const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 0);
+            const avgSentenceLength = wordCount / sentences.length;
+
+            // 2. Simple Scoring Logic (Simulating Data Analytics)
+            // Weighting: Word count (40%), Sentence Complexity (30%), Vocabulary (30%)
+            let score = 0;
+            if (wordCount > 500) score += 4;
+            else if (wordCount > 250) score += 3;
+            else score += 1.5;
+
+            if (avgSentenceLength > 15 && avgSentenceLength < 25) score += 3;
+            else score += 1.5;
+
+            score += Math.min(3, (text.match(/important|however|consequently|furthermore/gi) || []).length * 0.5);
+            
+            // 3. Update UI
+            document.getElementById('finalScore').innerHTML = `${score.toFixed(1)}<span class="text-2xl">/10</span>`;
+            document.getElementById('wordCount').innerText = wordCount;
+            document.getElementById('avgSent').innerText = avgSentenceLength.toFixed(1);
+            document.getElementById('readability').innerText = (206.835 - (1.015 * avgSentenceLength) - (84.6 * 1.5)).toFixed(1); // Mock Flesch
+
+            // 4. Feedback Logic
+            const feedbackPanel = document.getElementById('feedbackPanel');
+            const feedbackText = document.getElementById('feedbackText');
+            feedbackPanel.classList.remove('hidden');
+            
+            if (wordCount < 200) {
+                feedbackText.innerText = "Your essay is a bit short. Try expanding your arguments with more evidence.";
+            } else {
+                feedbackText.innerText = "Great structure! Consider using more varied transition words to improve flow.";
+            }
+
+            updateChart(wordCount, avgSentenceLength, score);
+        }
+
+        function updateChart(wc, asl, score) {
+            const ctx = document.getElementById('analyticsChart').getContext('2d');
+            if (myChart) myChart.destroy();
+            
+            myChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Length', 'Complexity', 'Vocabulary', 'Cohesion', 'Grammar'],
+                    datasets: [{
+                        label: 'Essay Metrics',
+                        data: [wc/100, asl/2, score, 7, 8],
+                        backgroundColor: 'rgba(79, 70, 229, 0.2)',
+                        borderColor: '#4f46e5',
+                        pointBackgroundColor: '#4f46e5'
+                    }]
+                },
+                options: { scales: { r: { suggestMin: 0, suggestMax: 10 } } }
+            });
+        }
+    </script>
+</body>
+</html>
